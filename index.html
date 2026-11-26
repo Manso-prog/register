@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d3e">
+<title>Engineering Mathematics – Class Register</title>
+<style>
+  /* ====== Paste your Apps Script Web app URL into SCRIPT_URL near the bottom of this file ====== */
+  :root{--brand:#0f3d3e;--ink:#14201f;--muted:#5d6b6a;--bg:#f4f6f5;--line:#d6dedd;--ok:#1b7f4b;--bad:#c0392b;--warn:#a86b12}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{min-height:100dvh;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+       display:flex;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top)) 16px 32px}
+  .wrap{width:100%;max-width:440px}
+  .top{background:var(--brand);color:#fff;border-radius:16px 16px 0 0;padding:22px 20px}
+  .top small{opacity:.75;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+  .top h1{margin:4px 0 0;font-size:22px;line-height:1.25}
+  form,.done{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;padding:20px}
+  p.lead{margin:0 0 16px;color:var(--muted);font-size:15px}
+  label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+  label span{color:var(--bad)}
+  input{width:100%;font-size:16px;padding:13px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+  .hint{font-size:13px;color:var(--muted);margin-top:4px}
+  .err{color:var(--bad);font-size:14px;margin-top:4px;min-height:0}
+  button{width:100%;margin-top:22px;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:10px;background:var(--brand);color:#fff;cursor:pointer;
+         user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  button:disabled{opacity:.6}
+  .msg{margin-top:14px;padding:12px;border-radius:10px;font-size:15px;display:none}
+  .msg.bad{display:block;background:#fbe6e4;color:var(--bad)}
+  .msg.warn{display:block;background:#fdf3e1;color:var(--warn)}
+  .done{display:none;text-align:center;padding:32px 20px}
+  .done .tick{font-size:52px;line-height:1}
+  .done h2{margin:10px 0 6px;font-size:21px}
+  .done p{margin:0;color:var(--muted)}
+  .link{background:none;color:var(--brand);text-decoration:underline;font-weight:500;font-size:15px;padding:8px;margin-top:16px;width:auto}
+  footer{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <small>Fourah Bay College</small>
+    <h1 id="courseTitle">Engineering Mathematics – Class Register</h1>
+  </div>
+
+  <form id="form" novalidate>
+    <p class="lead">Fill this <b>once</b>. Use your name exactly as it appears on your student records.</p>
+
+    <label for="name">Full name <span>*</span></label>
+    <input id="name" name="name" autocomplete="name" autocapitalize="words" placeholder="e.g. Fatmata Sesay" maxlength="80" required>
+    <div class="err" id="nameErr"></div>
+
+    <label for="sid">Student ID <span>*</span></label>
+    <input id="sid" name="sid" autocapitalize="characters" autocomplete="off" placeholder="e.g. FBC/24/0123" maxlength="30" required>
+    <div class="hint">Double-check it. This ID will be used for your attendance.</div>
+    <div class="err" id="idErr"></div>
+
+    <button type="submit" id="btn">Submit</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <div class="done" id="done">
+    <div class="tick">✅</div>
+    <h2 id="doneTitle">You're registered</h2>
+    <p id="doneText">Your name has been added to the class register.</p>
+    <button class="link" id="again">Register someone else on this phone</button>
+  </div>
+
+  <footer>Your details are only seen by the lecturer.</footer>
+</div>
+
+<script>
+/* ========= SETTINGS ========= */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwyVr8xWOI70TCa4EcfVpa08pjl3gzGd1HHQkIZXymGt6nSqXOwoYYakKwJBGo07GF8Qg/exec'; // ends in /exec
+const COURSE = 'Engineering Mathematics – Class Register';
+/* ============================ */
+
+document.getElementById('courseTitle').textContent = COURSE;
+document.title = COURSE;
+
+const $ = id => document.getElementById(id);
+const form = $('form'), btn = $('btn'), msg = $('msg');
+const showMsg = (cls, text) => { msg.className = 'msg ' + cls; msg.textContent = text; };
+const clearMsg = () => { msg.className = 'msg'; msg.textContent = ''; };
+
+function showDone(name, already) {
+  form.style.display = 'none';
+  $('done').style.display = 'block';
+  $('doneTitle').textContent = already ? 'Already registered' : 'You\'re registered, ' + name.split(' ')[0] + '!';
+  $('doneText').textContent = already
+    ? 'This Student ID is already on the register as ' + name + '. If that is wrong, message your lecturer.'
+    : 'Your name has been added to the class register. You can close this page.';
+}
+
+$('again').onclick = () => {
+  try { localStorage.removeItem('registered'); } catch (e) {}
+  form.reset(); clearMsg();
+  $('done').style.display = 'none'; form.style.display = 'block';
+  $('name').focus();
+};
+
+// If this phone already submitted, say so instead of showing the form again
+try {
+  const prev = JSON.parse(localStorage.getItem('registered') || 'null');
+  if (prev && prev.name) showDone(prev.name, false);
+} catch (e) {}
+
+function validate() {
+  const name = $('name').value.trim().replace(/\s+/g, ' ');
+  const id = $('sid').value.trim().toUpperCase().replace(/\s+/g, '');
+  let ok = true;
+  $('nameErr').textContent = ''; $('idErr').textContent = '';
+  if (name.length < 3 || !name.includes(' ')) { $('nameErr').textContent = 'Enter your first and last name.'; ok = false; }
+  if (id.length < 3) { $('idErr').textContent = 'Enter your Student ID.'; ok = false; }
+  return ok ? { name, id } : null;
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault(); clearMsg();
+  const data = validate(); if (!data) return;
+
+  if (SCRIPT_URL.startsWith('PASTE')) { showMsg('bad', 'Setup not finished: the lecturer needs to add the Web app URL.'); return; }
+  if (!navigator.onLine) { showMsg('warn', 'You are offline. Turn on mobile data and try again.'); return; }
+
+  btn.disabled = true; btn.textContent = 'Submitting…';
+  try {
+    // text/plain body = no CORS preflight, which Apps Script cannot answer
+    const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(data) });
+    const out = await res.json();
+    if (out.ok) {
+      try { localStorage.setItem('registered', JSON.stringify({ name: data.name, id: data.id })); } catch (e) {}
+      showDone(data.name, false);
+    } else if (out.code === 'duplicate') {
+      showDone(out.name || data.name, true);
+    } else if (out.code === 'bad_name') {
+      $('nameErr').textContent = 'Please check your name.';
+    } else if (out.code === 'bad_id') {
+      $('idErr').textContent = 'Please check your Student ID.';
+    } else {
+      showMsg('bad', 'Something went wrong on the server. Please try again in a minute.');
+    }
+  } catch (err) {
+    showMsg('bad', 'Could not reach the register. Check your data connection and try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Submit';
+  }
+});
+</script>
+</body>
+</html>
