@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1f3c">
+<meta name="robots" content="noindex">
+<title>FENG 210 – Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{--bg:#0a1f3c;--field:rgba(15,44,85,.85);--field-hi:rgba(43,92,148,.35);--muted:#8db4e2;--dim:#56779e;--gold:#ffd166;--gold-hi:#ffdc85;--ink:#0a1f3c;--bad:#ff8f8f;--ok:#7ee2a8;--line:#2b5c94}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg)}
+  body{background-image:linear-gradient(rgba(141,180,226,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(141,180,226,.13) 1px,transparent 1px),linear-gradient(rgba(141,180,226,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(141,180,226,.05) 1px,transparent 1px);background-size:48px 48px,48px 48px,12px 12px,12px 12px;min-height:100dvh;color:#eaf2ff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;
+       padding:calc(18px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+  .wrap{width:100%;max-width:460px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .badge{display:inline-block;background:var(--gold);color:var(--ink);font-size:12px;font-weight:800;letter-spacing:.1em;padding:4px 10px;border-radius:5px}
+  h1{font-size:24px;margin:12px 0 14px}
+  .field{background:var(--field);border:1px solid var(--line);border-left:4px solid #7bdff2;border-radius:0;padding:10px 14px;margin-bottom:12px}
+  .field:focus-within{border-color:var(--gold)}
+  .field label{display:block;font-size:13px;color:var(--muted)}
+  .field input{width:100%;background:transparent;border:0;outline:0;color:#fff;font-size:17px;padding:2px 0;font-family:inherit;color-scheme:dark}
+  .field input::placeholder{color:var(--dim)}
+  .stats{display:flex;gap:10px;margin-bottom:12px}
+  .stats div{flex:1;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stats b{display:block;font-size:26px;line-height:1.2}
+  .stats span{font-size:12px;color:var(--muted)}
+  .stats .p b{color:var(--ok)} .stats .a b{color:var(--bad)}
+  button{background:var(--gold);color:var(--ink);border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;
+         user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  button:hover{background:var(--gold-hi)} button:active{transform:scale(.98)} button:disabled{opacity:.6}
+  .ghost{background:transparent;color:#eaf2ff;border:1px solid var(--line)} .ghost:hover{background:var(--field-hi)}
+  .small{padding:7px 12px;font-size:13px;border-radius:10px}
+  .row{display:flex;gap:10px} .row>button{flex:1}
+  #reader{width:100%;border-radius:16px;overflow:hidden;background:#000;margin-top:12px}
+  #reader:empty{display:none}
+  #result{margin-top:12px;border-radius:16px;padding:18px 14px;text-align:center;display:none}
+  #result b{display:block;font-size:26px;line-height:1.25}
+  #result small{display:block;font-size:14px;margin-top:4px;opacity:.9}
+  .r-ok{background:#123d2c;color:var(--ok)} .r-warn{background:#3d3010;color:var(--gold)} .r-bad{background:#3a1f26;color:var(--bad)}
+  details{background:var(--field);border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:4px 14px}
+  summary{cursor:pointer;padding:10px 0;font-weight:600;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"▾";float:right;color:var(--muted)}
+  details[open] summary::after{content:"▴"}
+  .list{max-height:320px;overflow:auto;padding-bottom:8px}
+  .item{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #2c4560;font-size:15px}
+  .item span:last-child{color:var(--muted);white-space:nowrap;font-size:13px}
+  .item button{padding:4px 10px;font-size:12px;border-radius:8px}
+  .muted{color:var(--muted);font-size:14px}
+  .err{color:var(--bad);font-size:14px;min-height:20px}
+  .screen{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- lock screen -->
+  <div id="lock" class="screen">
+    <span class="badge">FENG 210</span>
+    <h1>Lecturer scanner</h1>
+    <p class="muted">Enter your scanner key. You only need to do this once on this phone.</p>
+    <div class="field"><label for="key">Scanner key</label><input id="key" autocomplete="off" autocapitalize="characters" placeholder="8 characters"></div>
+    <div class="err" id="keyErr"></div>
+    <button id="unlock" style="width:100%">Unlock</button>
+  </div>
+
+  <!-- main -->
+  <div id="main" class="screen">
+    <div class="top">
+      <span class="badge">FENG 210 · Scanner</span>
+      <button class="ghost small" id="refresh">Refresh</button>
+    </div>
+    <h1>Take attendance</h1><p class="muted" style="margin:-8px 0 14px">Engineering Mathematics · Vectors</p>
+
+    <div class="field"><label for="date">Lecture date</label><input type="date" id="date"></div>
+
+    <div class="stats">
+      <div class="p"><b id="cP">0</b><span>Present</span></div>
+      <div class="a"><b id="cA">0</b><span>Absent</span></div>
+      <div><b id="cT">0</b><span>On list</span></div>
+    </div>
+
+    <div class="row">
+      <button id="start">Start camera</button>
+      <button id="stop" class="ghost">Stop</button>
+    </div>
+    <div id="reader"></div>
+    <div id="result"></div>
+
+    <details>
+      <summary>Mark someone by hand</summary>
+      <p class="muted" style="margin:0 0 8px">For a student who forgot their pass. Check their face first.</p>
+      <div class="field" style="background:#0a1f3c"><input id="manual" list="names" placeholder="Type a name, ID or FENG number"></div>
+      <datalist id="names"></datalist>
+      <button id="markBtn" style="width:100%;margin-bottom:12px">Mark present</button>
+    </details>
+
+    <details id="absentBox">
+      <summary>Absent (<span id="aCount">0</span>)</summary>
+      <div class="list" id="absentList"></div>
+    </details>
+
+    <details>
+      <summary>Present (<span id="pCount">0</span>)</summary>
+      <div class="list" id="presentList"></div>
+    </details>
+
+    <p class="muted" style="text-align:center;margin-top:22px"><a href="#" id="lockBtn" style="color:var(--dim)">Remove key from this phone</a></p>
+  </div>
+</div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwyVr8xWOI70TCa4EcfVpa08pjl3gzGd1HHQkIZXymGt6nSqXOwoYYakKwJBGo07GF8Qg/exec';
+const KEY_STORE = 'feng210_scanner_key';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let KEY = '', students = [], present = {}, scanner = null, lastText = '', lastAt = 0, busy = false, wake = null, actx = null;
+
+function showScreen(id){ ['lock','main'].forEach(s => $(s).style.display = s === id ? 'block' : 'none'); }
+function today(){ const d = new Date(); return new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+async function api(body){ return fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify(Object.assign({key: KEY}, body))}).then(r => r.json()); }
+
+function beep(ok){
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = .2;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok ? .12 : .4)); } catch(e){}
+  if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80,60,80]);
+}
+function result(cls, main, sub){ const r = $('result'); r.className = cls; r.style.display = 'block'; r.innerHTML = '<b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : ''); }
+
+/* ---------- lists ---------- */
+function render(){
+  const p = students.filter(s => present[s.code]), a = students.filter(s => !present[s.code]);
+  $('cP').textContent = p.length; $('cA').textContent = a.length; $('cT').textContent = students.length;
+  $('pCount').textContent = p.length; $('aCount').textContent = a.length;
+  $('presentList').innerHTML = p.sort((x,y) => String(present[y.code]).localeCompare(String(present[x.code])))
+    .map(s => `<div class="item"><span>${esc(s.name)}</span><span>${esc(present[s.code])}</span></div>`).join('') || '<p class="muted">Nobody yet.</p>';
+  $('absentList').innerHTML = a.sort((x,y) => x.name.localeCompare(y.name))
+    .map(s => `<div class="item"><span>${esc(s.name)} <span class="muted">${esc(s.code)}</span></span><button class="ghost" data-code="${esc(s.code)}">Mark</button></div>`).join('') || '<p class="muted">Everyone is here.</p>';
+  $('names').innerHTML = students.map(s => `<option value="${esc(s.name)} — ${esc(s.code)}">`).join('');
+}
+$('absentList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-code]'); if (!b) return;
+  const s = students.find(x => x.code === b.dataset.code);
+  if (s && confirm('Mark ' + s.name + ' present? Only do this if they are in the room.')) mark(s.code);
+});
+
+async function load(){
+  result('r-warn', 'Loading class list…', '');
+  try {
+    const out = await api({action:'roster', date: $('date').value});
+    if (out.code === 'bad_key') { forgetKey('That key is wrong.'); return false; }
+    if (!out.ok) throw new Error(out.code);
+    students = out.students; present = out.present || {}; render();
+    $('result').style.display = 'none';
+    return true;
+  } catch(e) { result('r-bad', "Couldn't load the class list", 'Check your internet and tap Refresh.'); return false; }
+}
+
+/* ---------- scanning ---------- */
+async function mark(code){
+  if (busy) return; busy = true;
+  try {
+    const out = await api({action:'scan', date: $('date').value, code});
+    if (out.ok) { present[out.studentCode] = out.time; render(); beep(true); result('r-ok', '✓ ' + out.name, 'Present · ' + out.studentCode + ' · ' + out.time); }
+    else if (out.code === 'already') { present[out.studentCode] = present[out.studentCode] || out.time; render(); beep(false); result('r-warn', '⚠ ' + out.name, 'Already marked at ' + out.time); }
+    else if (out.code === 'not_registered') { beep(false); result('r-bad', '✕ Not on the class list', 'Ask them to register first.'); }
+    else if (out.code === 'bad_key') { forgetKey('Your key no longer works.'); }
+    else { beep(false); result('r-bad', 'Something went wrong', 'Try scanning again.'); }
+  } catch(e) { beep(false); result('r-bad', 'No connection', 'Check your data and scan again.'); }
+  finally { busy = false; }
+}
+
+function onScan(text){
+  const now = Date.now();
+  if (text === lastText && now - lastAt < 4000) return;
+  lastText = text; lastAt = now;
+  const t = text.trim().toUpperCase();
+  const code = t.startsWith('FENG210:') ? t.slice(8) : (/^FENG-\d+$/.test(t) ? t : '');
+  if (!code) { beep(false); result('r-bad', '✕ Not a FENG 210 pass', ''); return; }
+  mark(code);
+}
+
+$('start').onclick = async () => {
+  if (scanner) return;
+  if (typeof Html5Qrcode === 'undefined') { result('r-bad', 'Scanner failed to load', 'Check your internet and reload the page.'); return; }
+  beep(true);
+  scanner = new Html5Qrcode('reader');
+  try {
+    await scanner.start({facingMode:'environment'}, {fps: 10, qrbox: {width: 240, height: 240}}, onScan, () => {});
+    try { wake = await navigator.wakeLock.request('screen'); } catch(e){}
+  } catch(e) { scanner = null; result('r-bad', 'Camera could not start', 'Allow camera access for this page, then try again.'); }
+};
+async function stopScan(){ if (scanner) { try { await scanner.stop(); scanner.clear(); } catch(e){} scanner = null; } if (wake) { try { await wake.release(); } catch(e){} wake = null; } }
+$('stop').onclick = stopScan;
+
+$('markBtn').onclick = () => {
+  const v = $('manual').value.trim(); if (!v) return;
+  const tail = v.includes('—') ? v.split('—').pop().trim().toUpperCase() : '';
+  const lower = v.toLowerCase(), digits = v.replace(/\D/g,'');
+  let s = students.find(x => x.code === tail) || students.find(x => x.code === v.toUpperCase()) ||
+          (digits.length >= 3 ? students.find(x => x.id === digits) : null) || students.find(x => x.name.toLowerCase() === lower);
+  if (!s) { const m = students.filter(x => x.name.toLowerCase().includes(lower)); if (m.length === 1) s = m[0]; else { result('r-bad', m.length ? 'Several matches' : 'Not found', m.length ? 'Pick one from the list.' : 'Check the spelling.'); return; } }
+  mark(s.code); $('manual').value = '';
+};
+
+$('date').onchange = () => { lastText = ''; load(); };
+$('refresh').onclick = load;
+
+/* ---------- key ---------- */
+function forgetKey(msg){ try { localStorage.removeItem(KEY_STORE); } catch(e){} KEY = ''; stopScan(); $('keyErr').textContent = msg || ''; showScreen('lock'); }
+$('lockBtn').onclick = e => { e.preventDefault(); if (confirm('Remove the scanner key from this phone?')) forgetKey(''); };
+$('unlock').onclick = async () => {
+  KEY = $('key').value.trim().toUpperCase(); if (!KEY) return;
+  $('unlock').disabled = true; $('keyErr').textContent = '';
+  showScreen('main');
+  const ok = await load();
+  if (ok) { try { localStorage.setItem(KEY_STORE, KEY); } catch(e){} }
+  $('unlock').disabled = false;
+};
+
+$('date').value = today();
+try { KEY = localStorage.getItem(KEY_STORE) || ''; } catch(e){}
+if (KEY) { showScreen('main'); load(); } else showScreen('lock');
+</script>
+</body>
+</html>
