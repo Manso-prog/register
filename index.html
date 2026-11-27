@@ -152,16 +152,14 @@ function drawPass(c, p) {
   while (g.measureText(p.name).width > cw - 50 && fs > 22) { fs--; _font(g, 800, fs); }
   g.fillText(p.name, W / 2, y + 46);
 
-  // class no / student id boxes
+  // class number box
   y += 76;
   const bx = cx + 30, bw = cw - 60, bh = 82;
   g.strokeStyle = '#e3ebf5'; g.lineWidth = 2; _rr(g, bx, y, bw, bh, 16); g.stroke();
-  g.beginPath(); g.moveTo(bx + bw / 2, y); g.lineTo(bx + bw / 2, y + bh); g.stroke();
   g.fillStyle = '#6b7f99'; _font(g, 500, 14);
-  _spaced(g, 'CLASS NO', bx + bw / 4, y + 30, 2, 'center'); _spaced(g, 'STUDENT ID', bx + 3 * bw / 4, y + 30, 2, 'center');
-  _font(g, 700, 27, 'ui-monospace,Consolas,"Courier New",monospace'); g.textAlign = 'center';
-  g.fillStyle = '#c48a00'; g.fillText(p.code, bx + bw / 4, y + 66);
-  g.fillStyle = p.id ? '#0a1f3c' : '#9aa8b9'; g.fillText(p.id || 'Pending', bx + 3 * bw / 4, y + 66);
+  _spaced(g, 'CLASS NUMBER', W / 2, y + 28, 3, 'center');
+  _font(g, 800, 32, 'ui-monospace,Consolas,"Courier New",monospace'); g.textAlign = 'center';
+  g.fillStyle = '#c48a00'; g.fillText(p.code, W / 2, y + 68);
 
   // footer strip
   const fy = cy + ch - 56;
@@ -234,22 +232,17 @@ function savedPass() { try { const p = JSON.parse(localStorage.getItem(PASS_STOR
     <button type="button" class="back" data-home>← Back</button>
     <h1 style="font-size:32px">Get my<br><span>attendance pass</span></h1>
     <div class="rule"></div>
-    <p class="formula" style="font-style:normal;font-family:inherit">Enter the details you registered with.</p>
+    <p class="formula" style="font-style:normal;font-family:inherit">Type your name as you registered it.</p>
 
     <div class="field" id="qBox">
-      <label for="q">STUDENT ID <i>or class number</i></label>
-      <input id="q" autocomplete="off" autocapitalize="characters" placeholder="53416 or FENG-012" maxlength="20">
-    </div>
-    <div class="errtxt"></div>
-    <div class="field gold" id="sBox">
-      <label for="surname">SURNAME</label>
-      <input id="surname" autocomplete="family-name" autocapitalize="words" placeholder="Sesay" maxlength="40">
+      <label for="q">FULL NAME <i>or class number</i></label>
+      <input id="q" autocomplete="name" autocapitalize="words" placeholder="Fatmata Sesay or FENG-012" maxlength="80">
     </div>
     <div class="errtxt"></div>
 
     <button type="submit" id="lookBtn">Show my pass &nbsp;→</button>
     <div class="msg" id="lookMsg"></div>
-    <p class="hint" style="margin-top:16px">No Student ID yet? Use the FENG number shown on your pass, or ask your lecturer for it.</p>
+    <p class="hint" style="margin-top:16px">First name and surname are enough. Capitals and word order don't matter.</p>
   </form>
 
   <!-- ================= REGISTER ================= -->
@@ -265,11 +258,6 @@ function savedPass() { try { const p = JSON.parse(localStorage.getItem(PASS_STOR
     </div>
     <div class="errtxt" id="nameErr"></div>
 
-    <div class="field gold" id="idBox">
-      <label for="sid">STUDENT ID <i>· optional for freshers</i></label>
-      <input id="sid" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="53416" maxlength="12">
-    </div>
-    <div class="errtxt" id="idErr"></div>
 
     <button type="submit" id="btn">Register &nbsp;→</button>
     <div class="msg" id="msg"></div>
@@ -329,13 +317,14 @@ api({ action: 'config' }).then(c => {
 $('lookup').addEventListener('submit', async e => {
   e.preventDefault();
   const msg = $('lookMsg'); msg.className = 'msg';
-  const q = $('q').value.trim(), surname = $('surname').value.trim();
-  if (!q || surname.length < 2) { msg.textContent = 'Enter your Student ID (or FENG number) and your surname.'; msg.className = 'msg show'; return; }
+  const q = $('q').value.trim().replace(/\s+/g, ' ');
+  if (!/^feng/i.test(q) && q.split(' ').length < 2) { msg.textContent = 'Enter at least your first name and surname.'; msg.className = 'msg show'; return; }
   const btn = $('lookBtn'); btn.disabled = true; btn.textContent = 'Looking you up…';
   try {
-    const out = await api({ action: 'myqr', q, surname });
-    if (out.ok) { const p = { name: out.name, code: out.code, id: out.id }; rememberPass(p); showPass(p); }
-    else { msg.textContent = "We couldn't find you. Check that your ID and surname match what you registered with. If you never registered, go back and register."; msg.className = 'msg show'; }
+    const out = await api({ action: 'myqr', q });
+    if (out.ok) { const p = { name: out.name, code: out.code }; rememberPass(p); showPass(p); }
+    else if (out.code === 'ambiguous') { msg.textContent = 'More than one student matches that name. Type your full name, including middle names.'; msg.className = 'msg show'; }
+    else { msg.textContent = "We couldn't find that name. Type it as you registered it. If you never registered, go back and register."; msg.className = 'msg show'; }
   } catch (err) { msg.textContent = "Couldn't connect. Check your data and try again."; msg.className = 'msg show'; }
   finally { btn.disabled = false; btn.innerHTML = 'Show my pass &nbsp;→'; }
 });
@@ -343,32 +332,26 @@ $('lookup').addEventListener('submit', async e => {
 /* ---------- register ---------- */
 const setErr = (box, el, t) => { $(box).classList.toggle('err', !!t); $(el).textContent = t || ''; };
 const showMsg = t => { $('msg').textContent = t; $('msg').className = 'msg show'; };
-$('sid').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); setErr('idBox', 'idErr'); });
 $('name').addEventListener('input', () => setErr('nameBox', 'nameErr'));
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault(); $('msg').className = 'msg';
   const name = $('name').value.trim().replace(/\s+/g, ' ');
-  const id = $('sid').value.replace(/\D/g, '');
   let ok = true;
   if (name.length < 3 || !name.includes(' ')) { setErr('nameBox', 'nameErr', 'Enter your first and last name.'); ok = false; }
-  if (id && id.length < 3) { setErr('idBox', 'idErr', "That ID looks too short. Leave it blank if you don't have one."); ok = false; }
   if (!ok) return;
   if (!navigator.onLine) { showMsg("You're offline. Turn on mobile data and try again."); return; }
 
   const btn = $('btn'); btn.disabled = true; btn.textContent = 'Registering…';
   try {
-    const out = await api({ action: 'register', name, id });
+    const out = await api({ action: 'register', name });
     if (out.ok) {
-      const p = { name: out.name, code: out.code, id: out.id };
+      const p = { name: out.name, code: out.code };
       rememberPass(p); showPass(p, "You're registered, " + out.name.split(' ')[0]);
-    } else if (out.code === 'duplicate') {
-      $('noteText').textContent = 'This Student ID is already registered as ' + out.name + '. If that is you, get your pass below. If not, message your lecturer.'; show('note');
-    } else if (out.code === 'duplicate_name') {
-      $('noteText').textContent = out.name + ' is already registered without a Student ID. If that is you, get your pass below. If it is a different student with the same name, message your lecturer.'; show('note');
+    } else if (out.code === 'duplicate_name' || out.code === 'duplicate') {
+      $('noteText').textContent = out.name + ' is already on the class list. If that is you, get your pass below. If you are a different student with the same name, message your lecturer.'; show('note');
     } else if (out.code === 'closed') { showMsg('Registration is closed. Please see your lecturer.'); }
     else if (out.code === 'bad_name') setErr('nameBox', 'nameErr', 'Please check your name.');
-    else if (out.code === 'bad_id') setErr('idBox', 'idErr', 'Please check your Student ID.');
     else showMsg('Something went wrong. Try again in a minute.');
   } catch (err) { showMsg("Couldn't reach the register. Check your data and try again."); }
   finally { btn.disabled = false; btn.innerHTML = 'Register &nbsp;→'; }
